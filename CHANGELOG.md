@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-01
+
+### Added
+
+- CSP nonce support: when the app gives responses a nonce with `Vite::useCspNonce()` (a Content Security Policy without `'unsafe-inline'`), the plugin adds it to the small inline script it adds to panel pages and the script that stops a file dropped before the import screen loads from opening in the browser (it used to be inline `ondragover`/`ondrop` attributes). Without a nonce everything works as before.
+
 ## [1.5.3] - 2026-11-30
 
 ### Fixed
