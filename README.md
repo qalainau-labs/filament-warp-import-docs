@@ -287,7 +287,7 @@ When the user presses **Check**, the rows are sent to the server in chunks of up
 | Outcome | Meaning |
 | --- | --- |
 | **New** | `resolveRecord()` returned a record that does not exist yet. |
-| **Changed** | An existing record whose attributes would change. The table shows the old value struck through and the new one; related records are shown by the attribute you resolve them by (`name`), not by their key. |
+| **Changed** | An existing record whose attributes would change. The table shows the old value struck through and the new one; related records are shown by the attribute you resolve them by (`name`), including records created with `firstOrCreate()` in `castStateUsing()` or `resolveRecord()` during the check. Foreign keys without an importer column use the first available attribute among `name`, `title`, `label` and `code`, or their key if none exists. |
 | **Unchanged** | An existing record that would stay the same. It is not written. |
 | **Error** | A validation rule failed, a related record was not found, a number, date or yes/no value could not be read, or the importer threw `RowImportFailedException`. The message is shown next to the row and the cell is marked. |
 | **Duplicate** | An earlier row in the file points at the same record (the same existing record, or the same attributes for a new one, ignoring case). Only the first row is imported. Fixing either row updates both. Duplicates are counted on their own **Duplicates** card, not under **Errors**; **Skip all N rows with errors or duplicates** on either card skips both. A scheduled import treats them like errors. |
@@ -306,7 +306,20 @@ Which hooks run when:
 - **Calling an API, sending mail, writing files**: in `afterSave()` / `afterCreate()` / `afterUpdate()`. In a check hook they run once while checking (even if the user never imports) and again when the row is written. `$this->record->wasChanged('price')` in `afterUpdate()` tells you what was written.
 - **Refuse rather than skip**: returning `null` from `resolveRecord()` skips the row; it is not shown as an error and cannot be fixed. Throw `RowImportFailedException` for a row that is wrong.
 
-Numbers, dates and yes/no values are checked before your rules run. Filament reads `abc` in a numeric column as `0` and `いいえ` in a boolean column as `true`; Warp reports them as errors instead. The type of a column comes from the column itself (`numeric()`, `boolean()`, `enum()`, `relationship()`), the model's casts and the rules.
+Numbers, dates and yes/no values are checked before your rules run. Filament reads `abc` in a numeric column as `0` and `いいえ` in a boolean column as `true`; Warp reports them as errors instead. The type of a column comes from the column itself (`numeric()`, `boolean()`, `enum()`, `relationship()`), the model's casts and the rules. These prechecks run before `castStateUsing()`. Columns with `castStateUsing()` skip prechecks: their closure decides how to read values, and their rules must reject values it cannot read. Use `->warpPrecheck(false)` to disable prechecks for another column.
+
+```php
+ImportColumn::make('price')->numeric()->warpPrecheck(false);
+ImportColumn::make('payment_terms')->numeric()
+    ->castStateUsing(fn ($originalState) => match ($originalState) {
+        'Net 30' => 30,
+        'Net 7' => 7,
+        default => null,
+    })
+    ->rules(['required', 'integer']);
+```
+
+Use `->warpDisplayUsing(fn ($state) => $state === null ? null : '$'.number_format($state / 100, 2))` to format cast values and model attributes in the review, results and undo tables. A display closure that throws falls back to the default formatting. When `fillRecordUsing()` fills a different attribute, declare it with `->warpAttribute('payment_terms_days')` so its changes appear in that column. Relationship columns keep their relationship's foreign key.
 
 ## Images and files
 
@@ -937,6 +950,26 @@ Good to know:
 - **Tenancy**: set the tenant first (see [Testing with tenancy](#testing-with-tenancy)).
 - `ImportWizard` and its `warpImport...` methods are the wizard's internals, not an API like the action's options, and they may change in a release. Keep the calls in the two helpers, so that only they need to change, and read the changelog when you update.
 
+### Browser tests and recordings
+
+Use these public attributes to select the review, results and undo table elements:
+
+| Attribute | Value |
+| --- | --- |
+| `data-warp-imp-row` | File row number, or `0` for records absent from the file |
+| `data-warp-imp-status` | Displayed row status, such as `update`, `error` or `reverted` |
+| `data-warp-imp-column` | Importer column name on data and header cells; `_problems` for the Problems cell |
+| `data-warp-imp-action` | `map-values` on a cell's Choose button; `column-menu` on a header's menu button |
+
+For example, in a Pest browser test:
+
+```php
+$page->click('[data-warp-imp-row="5"] [data-warp-imp-action="map-values"]');
+$page->assertSeeIn('[data-warp-imp-row="5"] [data-warp-imp-column="price"]', '$19.54');
+```
+
+Internal classes (`fi-warp-imp-…`) may change between releases.
+
 ## Multi-tenancy
 
 In a panel with Filament's [multi-tenancy](https://filamentphp.com/docs/5.x/users/tenancy) (`->tenant(Team::class)`), each team imports into its own records and sees only its own imports and templates. Your importer stays the same: like Filament's `ImportAction`, Warp Import lets the panel's resources do the scoping, so there is no tenant code to write in `resolveRecord()`.
@@ -1217,7 +1250,7 @@ Livewire's temporary upload limit also applies (`livewire.temporary_file_upload.
 
 - Formulas in Excel files are imported as their last calculated values, and only the first 16,384 columns are read. `.xls` (Excel 97–2003) requires the optional PhpSpreadsheet dependency (see [.ods and .xls](#ods-and-xls)).
 - Undo does not detach records attached with `belongsToMany` and does not undo side effects of your hooks.
-- `fillRecordUsing()` closures that change attributes other than the column's own are shown under "Problems" as extra changes, by attribute name.
+- `fillRecordUsing()` closures that change attributes other than the column's own are shown under "Problems" as neutral extra changes. Use `warpAttribute()` to show the change in its importer column instead.
 - Hooks that act outside the database run while rows are checked (see [How rows are checked](#how-rows-are-checked)).
 
 ## Troubleshooting

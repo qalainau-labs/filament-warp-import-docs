@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-03
+
+### Fixed
+
+- The `v1.7.0` tag pointed to an older commit, so `v1.7.0` did not contain the changes listed under 1.7.0 below. 1.7.1 has them (the code is the one described under 1.7.0; nothing else changed). If you installed 1.7.0, update to 1.7.1.
+
+## [1.7.0] - 2026-12-03
+
+### Added
+
+- When Warp Audit is installed, each step of running or undoing an import is recorded as one named operation (`warp-import.run` or `warp-import.undo`) instead of many separate changes.
+- `->warpDisplayUsing(fn ($state) => …)` on an importer column formats its values in the review, the result and the undo table — for example a price stored in cents shown as `$19.54` instead of `1954`. It gets the value after `castStateUsing()` (and the model's attribute for the old value).
+- `->warpAttribute('payment_terms_days')` on a column whose `fillRecordUsing()` fills another attribute: the change is shown in that column instead of as a separate note.
+- `->warpPrecheck(false)` turns off Warp's number, date and yes/no check for a column.
+- Public `data-warp-imp-row`, `data-warp-imp-status`, `data-warp-imp-column` and `data-warp-imp-action` attributes on the review table, for browser tests and screen recordings (see Testing in the README).
+
+### Fixed
+
+- A number or yes/no column with `castStateUsing()` no longer refuses values that the closure reads (`Net 30`, `Discontinued`) as “not a number” or “not yes or no”: Warp's check ran before the closure. Such columns are now left to the closure and the column's rules.
+- On a row with an error, the other columns showed the value from the file instead of the value the importer reads, so one column could mix `19.71` and `1971`.
+- A related record created while checking (`firstOrCreate()` in `castStateUsing()` or `fillRecordUsing()`) was shown by its new key in the review instead of its name. A foreign key without a column of its own is now also shown by the related record's `name`, `title`, `label` or `code`.
+- A change to an attribute that has no column of its own was shown in red under Problems, like an error. It is now a grey note (“Also changes …”).
+- The value mapping of a yes/no column listed the cleaned-up `1` and `0` instead of the values in the file (`Yes`, `No`).
+- After an undo, the result table showed the imported values; it now shows the imported value struck through and the value that was put back.
+- The note on a duplicate row is shorter (“Same record as row 453.”), so it is no longer cut off; the full text is in its tooltip.
+
 ## [1.6.0] - 2026-12-01
 
 ### Added
