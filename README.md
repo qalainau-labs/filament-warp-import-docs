@@ -34,6 +34,7 @@ protected function getHeaderActions(): array
 - [How rows are checked](#how-rows-are-checked)
 - [Images and files](#images-and-files)
 - [Approval](#approval)
+- [Duplicate files](#duplicate-files)
 - [Scheduled imports](#scheduled-imports)
 - [Records that are not in the file](#records-that-are-not-in-the-file)
 - [Updating existing records](#updating-existing-records)
@@ -70,7 +71,7 @@ There is no queue worker to set up: the browser sends the work in small steps an
 ![Values in the file mapped to the options of the column](https://raw.githubusercontent.com/qalainau-labs/filament-warp-import-docs/main/art/values.png)
 
 - **Your Filament importers, unchanged**: columns, `rules()`, `relationship()`, `castStateUsing()`, `fillRecordUsing()`, `resolveRecord()`, the hooks (`beforeSave()` and so on), `getOptionsFormComponents()` and `getCompletedNotificationBody()` all work as with `ImportAction`.
-- **CSV, TSV, Excel, OpenDocument and pasted cells**: `.csv`, `.tsv`, `.xlsx`, `.ods` and `.xls`; UTF-8, or the encoding Excel saves CSV in for its language — Windows-1252 (Western Europe and the Americas), Shift_JIS, Korean CP949, Chinese GBK or Big5 — told apart from the file, with an **Encoding** menu in case letters look wrong; every sheet of a workbook, Excel dates as dates. Or paste a block of cells from Excel or Google Sheets. CSV, TSV and .xlsx files are read in the browser. .ods and .xls files are uploaded to the server for reading and deleted immediately afterwards.
+- **CSV, TSV, Excel, OpenDocument and pasted cells** (plus opt-in JSON and XML with [`->formats()`](#accepted-formats)): `.csv`, `.tsv`, `.xlsx`, `.ods` and `.xls`; UTF-8, or the encoding Excel saves CSV in for its language — Windows-1252 (Western Europe and the Americas), Shift_JIS, Korean CP949, Chinese GBK or Big5 — told apart from the file, with an **Encoding** menu in case letters look wrong; every sheet of a workbook, Excel dates as dates. Or paste a block of cells from Excel or Google Sheets. CSV, TSV and .xlsx files are read in the browser. .ods and .xls files are uploaded to the server for reading and deleted immediately afterwards.
 - **[Header row](#header-row)**: detect or choose the header row, skip titles above it, or import every row without headers.
 - **Column mapping** guessed from your column names, labels and `guess()`, ignoring case, width and separators, with the first values of each column next to it.
 - **Review before writing**: every row is new, changed (with the old and new value of each field, related records by name), unchanged or an error. Rows that point at the same record are flagged. Filter by outcome and scroll through 100,000 rows.
@@ -88,6 +89,7 @@ There is no queue worker to set up: the browser sends the work in small steps an
 - **Results**: created, updated and failed rows. Rows that were not imported (skipped, errors, failed) can be fixed right there and imported into the same import, or downloaded as a CSV with the reasons.
 - **History** of imports to reopen, resume, undo or download them as imported, and `->queue()` for imports you would rather run in the background.
 - Light and dark mode, keyboard navigation, translations (English, Japanese, German, French, Spanish, Italian, Brazilian Portuguese, Korean and Chinese, simplified and traditional), and Filament's [multi-tenancy](#multi-tenancy).
+- **Duplicate file warnings** — opt in with `->warnDuplicateFiles()` to warn before importing the same file again, or skip unchanged scheduled files.
 
 ## Requirements
 
@@ -255,11 +257,44 @@ and register it in the resource's `getPages()`, for example `'import' => ImportP
 | `->child(OrderItemImporter::class, relationship: 'order', parentColumn: 'order_no', sheet: 'Items', label: null)` | — | Imports another sheet of the workbook as children. See [Parent and child sheets](#parent-and-child-sheets). |
 | `->files('image', disk: 'public', directory: 'products')` | — | An image or file column: a link or a file name from a ZIP, downloaded or extracted when the row is written. See [Images and files](#images-and-files). |
 | `->requireApproval(fn () => User::role('manager')->get(), when: fn (User $user) => ! $user->isManager())` | off | Someone else approves an import before it is written. See [Approval](#approval). |
+| `->rowFilters()` | off | Skips rows matching file-column conditions. See [Skip rows by conditions](#skip-rows-by-conditions). |
+| `->constantColumns()` | off | Offers the same value for every row for all columns, or a list of column names. See [Constant columns](#constant-columns). |
+| `->warnDuplicateFiles()` | off | Warns when the same file has already been imported in this tenant. See [Duplicate files](#duplicate-files). |
 | `->schedules(disks: ['supplier'])` | off | Lets users run an import again on a schedule, from a link or a file on a disk. See [Scheduled imports](#scheduled-imports). |
 | `->aiSuggestions()` | off | **Suggest with AI** in the column step and the value mapping, through your AI gateway. See [AI suggestions](#ai-suggestions). |
 | `->missingRecords(delete: true)` / `->missingRecords(update: ['is_active' => false], label: …)` | off | Lets users treat a file as the complete list: records that are not in it are deleted or changed. See [Records that are not in the file](#records-that-are-not-in-the-file). |
 | `->keepBlankCells()` | off | For existing records, an empty cell leaves the current value instead of clearing it. Users can change it in the column step. See [Updating existing records](#updating-existing-records). |
 | `->updateColumns(['price', 'stock'])` | all columns | The columns that may change on existing records; the others are only used for new records. Users can change it in the column step. |
+
+### Skip rows by conditions
+
+Enable `->rowFilters()` on your import action or page to let users skip total rows, cancelled orders, or rows with an empty column:
+
+```php
+WarpImportAction::make()->importer(ProductImporter::class)->rowFilters()
+```
+
+Under the column mapping table, add up to ten conditions against any file header, including columns you do not import. The four operators are **is**, **contains**, **starts with**, and **is empty**. A row matching **any** condition is skipped. Comparisons trim surrounding whitespace (including full-width spaces) and ignore letter case. They use the original cells, before transforms and value mappings.
+
+The review screen counts these rows separately. Select that count to inspect them, return to column mapping to edit conditions, or choose **Stop skipping** to clear the current sheet's conditions and check those rows again. Skipped rows are never written or counted as duplicates. Templates and scheduled imports retain conditions by header name, so reordered columns still work; a scheduled import stops if a required condition header disappears.
+
+With `missingRecords()` synchronization, a skipped row counts as **absent from the file**. Its existing record can therefore appear among records to delete or update.
+
+### Duplicate files
+
+Enable a warning before importing the same file again:
+
+```php
+WarpImportAction::make()
+    ->importer(ProductImporter::class)
+    ->warnDuplicateFiles(),
+```
+
+The warning compares the SHA-256 of the file contents, including imports by other people in the same tenant and importer. It compares neither names nor modification dates: changing even one byte makes it a different file. Completed imports, imports running and imports awaiting approval count; undone imports do not. The warning shows the date and created/updated counts, and lets the user continue or choose another file. Pasted cells and imports opened from history are not checked.
+
+With scheduled imports, the schedule form and editor offer **Skip the run when the file is the same as last time**, enabled by default. The scheduler skips unchanged files silently after a successful run, and retries after a stopped or failed run.
+
+Run `php artisan migrate` after updating. This option does nothing until the `file_hash` migration has run. On pages without HTTPS, the browser may be unable to calculate the hash and proceeds without a warning.
 
 ### Sample file
 
@@ -392,7 +427,7 @@ WarpImportAction::make()
 
 Each run:
 
-- **Fetches the file**: CSV, TSV, text, `.xlsx`, `.ods` or `.xls` (the first nonempty sheet), UTF-8, UTF-16 or the encoding of the first import (Windows-1252, Shift_JIS, CP949, GBK or Big5), up to 100 MB. A Google Sheets share link (`https://docs.google.com/spreadsheets/d/…/edit#gid=0`) is turned into its CSV export; the spreadsheet must be shared with anyone who has the link.
+- **Fetches the file**: CSV, TSV, text, `.xlsx`, `.ods` or `.xls` (also JSON and XML when enabled with `->formats()`) (the first nonempty sheet), UTF-8, UTF-16 or the encoding of the first import (Windows-1252, Shift_JIS, CP949, GBK or Big5), up to 100 MB. A Google Sheets share link (`https://docs.google.com/spreadsheets/d/…/edit#gid=0`) is turned into its CSV export; the spreadsheet must be shared with anyone who has the link.
 - **Maps the columns by their header names**, so a file with the columns in another order, or with extra columns, still works. If a mapped header is gone, the run fails and names it.
 - **Checks every row** exactly like the review, with the clean-up, value mapping, [update settings](#updating-existing-records), importer options and [records not in the file](#records-that-are-not-in-the-file) of the first import, as the user who created the schedule, in the same panel and tenant.
 - **Rows with errors**: by default the run stops before writing anything and notifies the user; **Last import** (or the notification's **Review**) opens it in the review to fix the rows and import by hand. Choose **Skip those rows and import the rest** to write the good rows anyway; the list says how many were skipped.
@@ -479,6 +514,20 @@ WarpImportAction::make()
 ```
 
 Both settings apply to the parent sheet and to [child sheets](#parent-and-child-sheets) alike; "Update saved data" is chosen per sheet.
+
+## Constant columns
+
+Use `->constantColumns()` when a branch CSV has no branch column, or every imported product should start as a draft. In the column step, choose **Same value for every row…** and enter the value (or choose an option).
+
+```php
+WarpImportAction::make()
+    ->importer(ProductImporter::class)
+    ->constantColumns(['branch_id', 'status']);
+```
+
+Pass `true` (the default argument) to offer this for every column, a list to allow only those column names, or `false` to turn it off. Images and files configured with `->files()` never offer constant values.
+
+For example, choose the branch for all rows, or set `status` to `draft`. Constant values are trimmed, bypass clean-up transforms and value mapping, and still pass through the Importer's validation. An empty value leaves the column unmapped. Constants are saved with templates and scheduled imports, so the file does not need those columns on later runs either.
 
 ## Combining and splitting columns
 
@@ -1255,6 +1304,18 @@ Livewire's temporary upload limit also applies (`livewire.temporary_file_upload.
 
 ## Troubleshooting
 
+### `php artisan warp:doctor`
+
+If something does not work after installing or updating, run:
+
+```bash
+php artisan warp:doctor
+```
+
+It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. `php artisan about` also shows a short "Warp" section (versions and assets).
+
+When you contact support, please paste the output.
+
 **Nothing happens when a file is dropped.** Run `php artisan filament:assets` after installing or updating, and check that the page shows no JavaScript errors.
 
 **Every row is "Changed".** Something in `resolveRecord()` or `fillRecord()` sets a value that differs from what is stored on every row, for example a timestamp or a value with a different format. The changed fields are shown in the review.
@@ -1272,3 +1333,85 @@ Ask a question or report a bug at https://warpui.com/support?plugin=import. Do n
 ## License
 
 Warp Import is commercial software. See [LICENSE.md](LICENSE.md) for the license terms.
+
+### Combining files and sheets
+
+Use `->multipleFiles()` to import branch CSV files together, or `->allSheets()` to let users read all data sheets of an Excel workbook as one table:
+
+```php
+WarpImportAction::make()
+    ->importer(ProductImporter::class)
+    ->multipleFiles(max: 20)
+    ->allSheets();
+```
+
+Both features are off by default and also accept a condition or closure. The file limit is clamped to 2–50. Selecting one file keeps the usual workflow. When selecting several workbooks, each contributes the data sheet selected by the usual automatic selection. For one workbook, users can check “Read all sheets as one table” and uncheck it to return to the selected sheet.
+
+Columns are matched by header name (Unicode normalization, case and whitespace ignored). The first table keeps its column order; additional columns are appended, and missing cells are blank. Columns absent from a file or sheet are not imported for its rows; missing required columns still cause validation errors. Each table’s header row is detected automatically and title rows above it are discarded. Tables with no headers in common with the first table are left out with a notice. The mapping screen lists the included files or sheets and their row counts.
+
+The review table and downloaded history CSV include a **File** column identifying each row’s source; row numbers remain the original file’s row numbers. Run `php artisan migrate` after upgrading to install the new nullable `warp_import_rows.origin` column. Until then, imports still work, but the File column is unavailable.
+
+These options cannot be used with `->child()` (both are disabled when child sheets are configured). Imports combining several files or sheets cannot be scheduled. Existing imports, templates and schedules remain readable.
+
+
+## Accepted formats
+
+Use `->formats()` to choose which file formats an action or import page accepts, including JSON feeds and XML exports from APIs or business systems:
+
+```php
+WarpImportAction::make()
+    ->importer(ProductImporter::class)
+    ->formats(['csv', 'xlsx', 'json', 'xml', 'fixed']);
+```
+
+Add `fixed` to read fixed-width text from legacy business, banking and government systems. `.prn`, `.dat` and `.fix` files are detected automatically, as are `.txt` files whose first 20 nonempty lines contain no tab, comma or semicolon. Other text files offer **Read as fixed-width text** beside the file name when fixed-width reading is enabled.
+
+Column starts are detected from spaces shared by the first 50 nonempty lines. In **Where the columns start**, inspect the first 15 lines, click between characters to add a break, click a break to remove it, enter positions starting at 1 (for example `1, 11, 26`), or choose **Detect again**. The usual header-row selection and column matching then apply. Positions count display width: full-width, CJK and Hangul characters count as two, half-width kana as one, matching PHP `mb_strwidth()` and Shift_JIS layouts. Tabs count as one; fixed-width input is assumed not to contain tabs. Values are trimmed, including full-width spaces. Templates retain the column starts, and scheduled imports reuse the saved positions. Fixed-width reading is opt-in and does not change the default formats.
+
+The file area lists the accepted extensions (`fixed` is shown as `.prn`, `.dat`, `.fix`). When `csv`, `tsv`, `txt` or `fixed` is accepted, it also says which text encodings can be read (UTF-8 and the encodings Excel saves CSV in).
+
+The supported formats are `csv`, `tsv`, `txt`, `xlsx`, `ods`, `xls`, `json`, `xml` and `fixed`. Without this method, the defaults remain `csv`, `tsv`, `txt`, `xlsx`, `ods`, `xls`; JSON and XML are only read when explicitly enabled. A closure can return the list. An empty list or unknown format throws `InvalidArgumentException`. The restriction applies to file selection, dropped files and scheduled imports. JSON and XML also work with pasted text and `->multipleFiles()`.
+
+JSON uses a top-level array, or an array under `items`, `data`, `records`, `rows`, then `results`, in that order. Otherwise it finds the first array of objects within three levels. Its location is saved as a dot-separated path such as `data.items` (an empty path means the top-level array). Each record becomes a row. Object keys become headers; nested objects produce names such as `address.city`, to five levels. Deeper objects and arrays containing objects remain JSON strings. Arrays of strings, numbers or booleans are joined with `, `; null is an empty cell. Primitive records use a `value` column. Headers are the union of keys in their first-seen order.
+
+XML chooses the most frequent element path with children or attributes, appearing at least twice. Ties prefer the path closest to the root, then the first encountered. A path such as `orders/order` identifies the records. Attributes become `@id`, child attributes `price@currency`, nested elements `address.city`; repeated child values are joined with `, `. Namespace prefixes are preserved. XML with a DOCTYPE is refused, and external entities are never loaded.
+
+Both formats use the usual column mapping, transforms, templates (matched by header name) and review steps. The mapping screen explains the detected path and does not offer a header-row selector, because headers are generated. The 100 MB file and existing column/cell limits apply. Scheduled imports from URLs or storage use the same saved path; they stop and notify you if that path no longer contains records. If the top-level record structure changes, check and update the import before scheduling it again.
+
+## Other audit packages (owen-it, spatie)
+
+During a grouped write, Warp adds hidden Laravel Context under `warp_change`:
+`['id' => string (UUID), 'source' => string, 'meta' => array]`. Metadata contains
+only scalars, null, and lists of scalars or null. The context is available while
+the operation runs, including model events, and is removed in `finally` even if
+it throws. Nested operations keep the outer operation's ID and source.
+No audit dependency is required; without a listener, this does not change your
+records or the interface.
+
+For **owen-it/laravel-auditing**, add this method to your Auditable model:
+
+```php
+public function generateTags(): array
+{
+    $change = \Illuminate\Support\Facades\Context::getHidden('warp_change');
+
+    return $change ? ['warp:'.$change['source'], 'warp-change:'.$change['id']] : [];
+}
+```
+
+For **spatie/laravel-activitylog**, add this listener in `AppServiceProvider::boot()`:
+
+```php
+\Spatie\Activitylog\Models\Activity::saving(function ($activity) {
+    if ($change = \Illuminate\Support\Facades\Context::getHidden('warp_change')) {
+        $activity->batch_uuid ??= $change['id'];
+        $activity->properties = $activity->properties->put('warp', $change);
+    }
+});
+```
+
+Laravel also copies hidden Context to queued jobs dispatched inside the operation.
+When Warp Audit is installed, the same ID is used for its `operation_key`.
+
+Sources: `warp-import.run`, `warp-import.undo`.
+All commit steps of a run share one ID; undo steps share a separate ID.

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-05
+
+### Added
+
+- Grouped writes expose a hidden `warp_change` Laravel Context with a source and shared operation UUID for other audit packages (owen-it, spatie), without adding a dependency or changing default output.
+- Opt-in `->formats()` restricts accepted file types and adds JSON/XML records with nested columns and saved record paths, plus fixed-width text with editable display-width column starts retained in templates and scheduled URL/storage imports; defaults remain unchanged.
+- Add opt-in `multipleFiles()` and `allSheets()` to combine tables by header name with per-row source labels; run migrations to add the nullable `warp_import_rows.origin` column. Columns absent from a file or sheet are not imported for its rows; missing required columns still cause validation errors.
+- Opt-in `rowFilters()` to skip rows by file-column conditions, retained by header name in templates and scheduled imports.
+- Opt-in `->constantColumns()` fills columns missing from the file with the same value for every row, including templates and scheduled imports.
+- Opt-in `->warnDuplicateFiles()` warns before importing the same file again within a tenant, and lets scheduled imports skip files unchanged since the last successful run. Run `php artisan migrate` to enable file hash storage.
+- `php artisan warp:doctor` checks the installed Warp plugins in one go without changing anything: versions, the Filament and Livewire minimums, assets that were not published with `php artisan filament:assets`, migrations that have not run, saved rows without a tenant, and the queue. `php artisan about` shows a short "Warp" section. With several Warp plugins installed there is still one command and one section.
+- Focus rings and selected states stay visible with Windows high contrast (forced colors) and the increase contrast setting: they are drawn with lines instead of colors and shadows only. Nothing changes for other users.
+
+### Fixed
+
+- Row numbers now match the file when it has blank rows. A blank row in an Excel workbook (for example an empty line between the title and the header) was not counted, so the header was called “Row 3” instead of row 4 and every row number after it — in the review table, the error and duplicate messages (“Same record as row 453”), the header row list and `data-warp-imp-row` — was one too small. Blank lines in CSV files, ODS and XLS sheets and pasted cells are now counted the same way. Runs imported before the update keep their numbers.
+- A scheduled import of a CSV file with a blank line between the title lines and the table read the row below the header as the header (and skipped the first row of data). The server skipped that blank line, while the import screen that saved the header row counted it.
+
 ## [1.7.1] - 2026-12-03
 
 ### Fixed
