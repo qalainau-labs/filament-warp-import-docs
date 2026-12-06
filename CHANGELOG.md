@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-06
+
+### Added
+
+- Public attributes for browser tests and screen recordings: `data-warp-imp-step` on the wizard (the current step, such as `review`; it is absent while a check is running), `data-warp-imp-filter` on each count tile in the review (such as `error` or `duplicate`), and `data-warp-imp-dialog="map-values"` on the value mapping dialog.
+
+### Fixed
+
+- In Japanese and Chinese, the file hint under the drop area no longer puts a space after "。" between its two sentences.
+- In the review, a column whose values are changed now grows to fit "old value → new value" (up to 24rem), so the old value is no longer cut off when `warpDisplayUsing()` makes the text longer (for example `'$'.number_format($state / 100, 2)` from the README).
+- `php artisan warp:doctor` no longer repeats a table's "rows without a tenant" line once for every database on the same MySQL or PostgreSQL server that has a table with the same name (Laravel 12 and later). It now counts only the database the app uses, so the numbers are right too.
+
 ## [1.8.0] - 2026-12-05
 
 ### Added

@@ -1001,7 +1001,7 @@ Good to know:
 
 ### Browser tests and recordings
 
-Use these public attributes to select the review, results and undo table elements:
+Use these public attributes to select the wizard, review controls, dialogs, and review, results and undo table elements:
 
 | Attribute | Value |
 | --- | --- |
@@ -1009,6 +1009,9 @@ Use these public attributes to select the review, results and undo table element
 | `data-warp-imp-status` | Displayed row status, such as `update`, `error` or `reverted` |
 | `data-warp-imp-column` | Importer column name on data and header cells; `_problems` for the Problems cell |
 | `data-warp-imp-action` | `map-values` on a cell's Choose button; `column-menu` on a header's menu button |
+| `data-warp-imp-filter` | Review filter name on its count tile, such as `all`, `error` or `duplicate` |
+| `data-warp-imp-dialog` | `map-values` on the value mapping dialog body |
+| `data-warp-imp-step` | Current wizard step, such as `source`, `mapping` or `review`; absent while busy |
 
 For example, in a Pest browser test:
 
