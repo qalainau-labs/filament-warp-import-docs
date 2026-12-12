@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-13
+
+### Fixed
+
+- A column whose `rules()` contained a rule object (such as `new Phone(country: 'US')` from Warp Input, or any `ValidationRule` class) stopped the import page with "Object of class … could not be converted to string". Rule objects are now skipped when deciding whether a column holds numbers, dates or yes/no values, and still check every row as before.
+
 ## [1.10.0] - 2026-12-07
 
 ### Added
