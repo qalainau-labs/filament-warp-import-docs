@@ -5,7 +5,16 @@ All notable changes to `qalainau/filament-warp-import` will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.10.2] - 2026-12-24
+
+### Security
+
+- Excel (`.xlsx`) and OpenDocument (`.ods`) files are now checked before OpenSpout opens them. A small, specially crafted file could make the server use up its memory or keep it busy for a very long time (GHSA-84qc-g7hh-cwgg in OpenSpout, which has no fix for the 4.x versions Filament requires). Such a file is now refused with the usual "cannot read this file" message, both when it is uploaded and in scheduled imports. Files saved by Excel, LibreOffice and Google Sheets are read as before.
+
+### Changed
+
+- The code that reads spreadsheets and writes sample files also works with OpenSpout 5, ready for when Filament allows it.
+- `.ods` files whose formatting covers many empty rows below the data are read faster.
 
 ## [1.10.1] - 2026-12-13
 

@@ -2,7 +2,12 @@
     "version": "1.10.1",
     "scope": "full",
     "since": "v1.10.0（e3f2ead72）",
-    "browser": null,
+    "browser": {
+        "scope": "changed",
+        "scripts": 1,
+        "total": 45,
+        "since": "1.10.0"
+    },
     "tested_on": "2026-12-13",
     "combinations": 24,
     "passed": 24,
