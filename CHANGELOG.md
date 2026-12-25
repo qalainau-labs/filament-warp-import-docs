@@ -5,6 +5,15 @@ All notable changes to `qalainau/filament-warp-import` will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.3] - 2026-12-25
+
+### Fixed
+
+- Deleting an import inside your own database transaction no longer removes its uploaded ZIP file when the transaction is rolled back; the file is removed after the commit.
+- Approving or sending back an import now works even when the person who asked cannot be told (for example while your mail server is down). Before, the approved import did not start and stayed in review.
+- When one approver cannot be told about a request, the others are still told. The same goes for the “finished”, “paused” and “needs attention” notifications: a failure is reported to your exception handler and does not fail the import.
+- Saving the edit window of a scheduled import now writes only the fields you changed. Before, it put back everything that was on screen when you opened it, undoing a colleague's change. If you both changed the same field, nothing is saved and a message says so; the window stays open.
+
 ## [1.10.2] - 2026-12-24
 
 ### Security

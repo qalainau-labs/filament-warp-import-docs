@@ -451,6 +451,8 @@ The list shows the outcome of the last run: **Imported** (with the counts), **Im
 - [Parent and child sheets](#parent-and-child-sheets) cannot be scheduled yet.
 - `->maxRows()` applies to each run.
 
+Saving the edit window of a scheduled import writes only the fields you changed. If a colleague changed the same field while you had it open, nothing is saved and a message says so.
+
 ## Records that are not in the file
 
 Some files are the complete list: this week's price list, the products a supplier still sells, the staff who work here. Turn on `missingRecords()` and users can let such a file decide what happens to the records it leaves out:
