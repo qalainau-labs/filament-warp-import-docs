@@ -5,7 +5,19 @@ All notable changes to `qalainau/filament-warp-import` will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.1] - 2026-12-27
+
+### Security
+
+- A workbook or a ZIP of images whose list of files would take too much memory is refused before it is opened. A ZIP can hold up to 65,535 files.
+- A JSON file that would take too much memory is refused before it is read, also in a scheduled import on a queue without a memory limit. With values of about 10 characters, 40,000 rows of 20 columns or 105,000 rows of 8 columns fit; with 30 characters, 30,000 or 79,000 rows. Split a larger file or save it as CSV.
+- While a JSON or XML file is read, the memory it really uses is watched, and a file that would use too much is refused. Empty cells count too.
+- A fixed-width file is read row by row, like CSV, so a large one takes little memory in a scheduled import. A file with a line longer than 1 MB is refused.
+- A value with a very long run of spaces no longer holds up an import on a server where PHP runs with `pcre.jit` turned off.
+
+### Changed
+
+- Reading JSON takes about a quarter less memory than before.
 
 ## [1.11.0] - 2026-12-26
 
