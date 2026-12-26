@@ -5,6 +5,27 @@ All notable changes to `qalainau/filament-warp-import` will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.11.0] - 2026-12-26
+
+Run `php artisan filament:assets` after this update.
+
+### Security
+
+- OpenSpout 4.33.1 fixes GHSA-84qc-g7hh-cwgg (the 1.10.2 entry below says there was no fix for 4.x yet). Run `composer update openspout/openspout` to get it. The checks added in 1.10.2 stay.
+- Text that starts with a full-width `＝`, `＋`, `－` or `＠`, or with one of these signs after spaces, is now also written as text in the CSV files you download, so a spreadsheet does not run it as a formula. Importing the file again gives the original text.
+- Files read from a web address are now fetched uncompressed, and a compressed answer is refused, so the size limit holds.
+- Excel and OpenDocument files with a cell that would use too much memory when opened are refused.
+- The size check of an `.xlsx` file now is stricter. A file that holds two parts with the same name is refused.
+- An Excel or OpenDocument file made to use far more memory than its size suggests is refused before it is opened.
+- XML files, and the settings of OpenDocument files, are now checked in the same way, and repeated cells and spaces are counted before they are written out.
+
+### Changed
+
+- Pasting a table copied from another Warp table gives the original text: the `'` that the copy puts in front of text that looks like a formula is taken off. Text pasted from Excel, Google Sheets or LibreOffice is not changed.
+- An XML table that needs more than about 160 MB of memory to read (roughly 200,000 values) is refused with “too many cells”. Send larger tables as CSV or Excel, or split the file.
+
 ## [1.10.3] - 2026-12-25
 
 ### Fixed
