@@ -5,6 +5,12 @@ All notable changes to `qalainau/filament-warp-import` will be documented in thi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.4] - 2026-12-28
+
+### Fixed
+
+- On a storage disk with `'throw' => false` (Laravel's default), an image from an import that could not be saved was still written to the record, which then pointed to a missing file. The row now fails.
+
 ## [1.11.3] - 2026-12-28
 
 Run `php artisan filament:assets` after this update.
